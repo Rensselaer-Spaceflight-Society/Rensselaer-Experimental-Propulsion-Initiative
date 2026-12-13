@@ -1,4 +1,5 @@
 #include "packet.h"
+#include "usart.h"
 
 Command *commands; // Create a list of function pointers. Take list of 8 bit characters
 uint8_t commandsLength;
@@ -58,9 +59,20 @@ int8_t parsePacket(Command *desiredCommand, char *packet, size_t length) {
 }
 
 uint8_t createPacket(uint8_t *packet, Board dest, uint8_t command, uint8_t *payload, uint8_t payload_size) {
-	uint8_t new_packet[1 + payload_size];
-	memcpy(new_packet + 1, payload, payload_size);
-	new_packet[0] = (dest << 6) | command;
-	packet = new_packet;
+	packet[0] = (dest << 6) | command;
+    memcpy(packet + 1, payload, payload_size);
+    char bits[9];
+
+    for (uint8_t i = 0; i < 1 + payload_size; i++) {
+        for (int bit = 7; bit >= 0; bit--) {
+            bits[7 - bit] = (packet[i] & (1u << bit)) ? '1' : '0';
+        }
+        bits[8] = ' ';
+
+        HAL_UART_Transmit(&huart2, (uint8_t *)bits, sizeof bits, HAL_MAX_DELAY);
+    }
+
+    char newline[] = "\r\n";
+    HAL_UART_Transmit(&huart2, (uint8_t *)newline, 2, HAL_MAX_DELAY);
     return 1 + payload_size;
 }

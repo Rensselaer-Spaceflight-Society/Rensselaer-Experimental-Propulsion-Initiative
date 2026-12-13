@@ -77,7 +77,13 @@ void SystemClock_Config(void);
 
 void theBestCommand(uint8_t* payload) {
   char uartBuff[100];
-  sprintf(uartBuff, "Message Recieved! %u\r\n", payload[0]);
+  sprintf(uartBuff, "This is the best command ever: %u\r\n", payload[0]);
+  HAL_UART_Transmit(&huart2, (uint8_t *)uartBuff, strlen(uartBuff), HAL_MAX_DELAY);
+}
+
+void theWorstCommand(uint8_t* payload) {
+  char uartBuff[100];
+  sprintf(uartBuff, "This is the WORST command ever: %u\r\n", payload[0]);
   HAL_UART_Transmit(&huart2, (uint8_t *)uartBuff, strlen(uartBuff), HAL_MAX_DELAY);
 }
 /* USER CODE END 0 */
@@ -174,9 +180,10 @@ int main(void)
   HAL_UART_Transmit(&huart2, (uint8_t *)uartBuff, strlen(uartBuff), HAL_MAX_DELAY);
 
   Command commands[] = {
-    &theBestCommand
+    &theBestCommand,
+    &theWorstCommand
   };
-  packetInit(BOARD_ADDR, 1, commands);
+  packetInit(BOARD_ADDR, 2, commands);
   radioInit();
 
   /* USER CODE END 2 */
@@ -211,10 +218,22 @@ int main(void)
     // wait for character from serial console
     if(BOARD_ADDR == CONTROL_BOARD) {
       if (HAL_UART_Receive(&huart2, (uint8_t *)uartBuff, 1, HAL_MAX_DELAY) == HAL_OK) {
+        if (uartBuff[0] == 'b') {
+          uint8_t packet[1];
+          uint8_t packetSize = createPacket(packet, FILL_CONTROL, 0b00000000, 0, 0);
+          enterTx(&fsm, packet, packetSize);
+          fsm.subState = SSTATE_TX;
+        }
+        if (uartBuff[0] == 'w') {
+          uint8_t packet[1];
+          uint8_t packetSize = createPacket(packet, FILL_CONTROL, 0b00000001, 0, 0);
+          enterTx(&fsm, packet, packetSize);
+          fsm.subState = SSTATE_TX;
+        }
         if (uartBuff[0] == 't') {
-          // send a packet to the other board
-          uint8_t *packet = NULL;
-          uint8_t packetSize = createPacket(packet, CONTROL_BOARD, 0b00000000, 0, 0);
+          char payload[] = "test";
+          uint8_t packet[strlen(payload) + 1];
+          uint8_t packetSize = createPacket(packet, FILL_CONTROL, 0b00000000, (uint8_t *)payload, strlen(payload));
           enterTx(&fsm, packet, packetSize);
           fsm.subState = SSTATE_TX;
         }
