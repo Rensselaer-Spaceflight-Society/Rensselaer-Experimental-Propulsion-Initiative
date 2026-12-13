@@ -7,6 +7,9 @@
 
 #include "radio.h"
 #include "packet.h"
+#include "stm32wlxx_hal_uart.h"
+#include "usart.h"
+#include <stdio.h>
 
 
 
@@ -123,12 +126,16 @@ void eventRxDone(pingPongFSM_t *const fsm)
 {
 	// Todo: Remove outter switch statement. Maybe use a def flag, if def mastered ifndef slave.
 	// Todo: Access char buffer and maybe use that directly. pass this to packet.c.
-  Command desiredCommand = NULL;
-  int8_t packetCode = parsePacket(&desiredCommand, &fsm->rxBuffer[1], fsm->rxSize - 1);
-  HAL_UART_Transmit(&huart2, (uint8_t *)"Event RX Done\r\n", 15, HAL_MAX_DELAY);
   switch (fsm->subState) {
     case SSTATE_RX:
       transitionRxDone(fsm);
+      Command desiredCommand = NULL;
+      int8_t packetCode = parsePacket(&desiredCommand, fsm->rxBuffer, fsm->rxSize);
+      char uartBuff[50];
+      sprintf(uartBuff, "Packet Code: %d\r\n", packetCode);
+      HAL_UART_Transmit(&huart2, (uint8_t *) uartBuff, 17, HAL_MAX_DELAY);
+      sprintf(uartBuff, "Packet?: %d\r\n", *(fsm->rxBuffer));
+      HAL_UART_Transmit(&huart2, (uint8_t *)uartBuff, strlen(uartBuff), HAL_MAX_DELAY);
       switch(packetCode) {
         case -1:
         case -2:
@@ -142,10 +149,16 @@ void eventRxDone(pingPongFSM_t *const fsm)
         default:
           // Packet intended for us, TODO: acknowledge and execute command. After rewriting parsePacket
           uint8_t *packet = NULL;
-          uint8_t packetSize = createPacket(packet, CONTROL_BOARD, packetCode, 0, 0);
-          enterTx(fsm, packet, packetSize);
+          uint8_t *payload = NULL;
           fsm->subState = SSTATE_TX;
-          desiredCommand(&fsm->rxBuffer[2]);
+          if(desiredCommand != NULL) {
+            desiredCommand((fsm->rxSize > 1) ? (uint8_t *)&fsm->rxBuffer[1] : NULL);
+          }
+          else {
+            *payload = 1;
+          }
+          uint8_t packetSize = createPacket(packet, CONTROL_BOARD, packetCode, payload, 0);
+          enterTx(fsm, packet, packetSize);
           break;
       }
     default:

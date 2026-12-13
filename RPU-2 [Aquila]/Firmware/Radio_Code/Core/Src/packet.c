@@ -37,12 +37,15 @@ uint8_t packetInit(Board des_recAddr, uint8_t des_commandLength, Command des_com
  * @return Returns status.
  */
 int8_t parsePacket(Command *desiredCommand, char *packet, size_t length) {
-    desiredCommand = NULL;
+    *desiredCommand = NULL;
     if(length == 0) {
         return -1; 
     }
 
     Board address = (Board)(packet[0] >> 6);
+    char uartBuff[50];
+    sprintf(uartBuff, "Board Addr: %d\r\n", (packet[0] >> 6));
+    HAL_UART_Transmit(&huart2, (uint8_t *) uartBuff, 14 + length, HAL_MAX_DELAY);
     if (address != recAddr) {
         return -3;
     }
@@ -54,7 +57,7 @@ int8_t parsePacket(Command *desiredCommand, char *packet, size_t length) {
     // Command is saved to the passed pointer. Parameters are not returned as this method should be called after sending
     // an ack packet. Parameters are passed via the packet struct, just pass the pointer incremented by 1.
     // Ex: desiredCommand(packet + 1) <- Ignore the packet with the address/desired command.
-    desiredCommand = &commands[command];
+    *desiredCommand = commands[command];
     return command;
 }
 

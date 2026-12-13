@@ -77,7 +77,7 @@ void SystemClock_Config(void);
 
 void theBestCommand(uint8_t* payload) {
   char uartBuff[100];
-  sprintf(uartBuff, "This is the best command ever: %u\r\n", payload[0]);
+  sprintf(uartBuff, "This is the best command ever: %u\r\n", (payload != NULL) ? payload[0] : 0);
   HAL_UART_Transmit(&huart2, (uint8_t *)uartBuff, strlen(uartBuff), HAL_MAX_DELAY);
 }
 
